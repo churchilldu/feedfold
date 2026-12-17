@@ -81,7 +81,7 @@ def render_atom(
         groups = _group_by_category(digest.entries)
         entry = ET.SubElement(feed, f"{{{ATOM_NS}}}entry")
         _text(entry, "id", f"urn:feedfold:{name}:{digest.day}")
-        _text(entry, "title", f"{digest.day} · {_items(len(digest.entries))}")
+        _text(entry, "title", digest.day)
         _text(entry, "published", _rfc3339(_day_start(digest.day, tz)))
         _text(entry, "updated", _rfc3339(digest.updated))
         _link(entry, "alternate", link)
@@ -93,10 +93,6 @@ def render_atom(
 
     ET.indent(feed, space="  ")
     return ET.tostring(feed, encoding="utf-8", xml_declaration=True)
-
-
-def _items(count: int) -> str:
-    return f"{count} item" if count == 1 else f"{count} items"
 
 
 def _group_by_category(entries: tuple[Entry, ...]) -> dict[str, list[tuple[str, Entry]]]:

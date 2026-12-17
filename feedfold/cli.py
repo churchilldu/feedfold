@@ -43,7 +43,7 @@ def main(argv: list[str] | None = None) -> int:
     collect(config, tz)
     threading.Thread(target=_tick, args=(config, tz), daemon=True).start()
     serve(
-        path=f"/{config.name}.xml",
+        path=f"/{config.name}",
         render=lambda: render(config, tz),
         host=config.host,
         port=config.port,
@@ -71,7 +71,7 @@ def render(config: Config, tz: tzinfo) -> bytes:
         title=config.title,
         link=config.site_link,
         tz=tz,
-        self_link=f"http://{_public_host(config)}:{config.port}/{config.name}.xml",
+        self_link=f"http://{_public_host(config)}:{config.port}/{config.name}",
     )
 
 

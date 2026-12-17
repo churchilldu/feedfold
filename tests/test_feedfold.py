@@ -93,8 +93,8 @@ class RenderTest(unittest.TestCase):
         feed = self.render()
         entries = feed.findall(f"{ATOM}entry")
         self.assertEqual(len(entries), 2)
-        self.assertEqual(entries[0].findtext(f"{ATOM}title"), "2026-12-17 · 2 items")
-        self.assertEqual(entries[1].findtext(f"{ATOM}title"), "2026-12-16 · 1 item")
+        self.assertEqual(entries[0].findtext(f"{ATOM}title"), "2026-12-17")
+        self.assertEqual(entries[1].findtext(f"{ATOM}title"), "2026-12-16")
 
     def test_ids_are_stable_per_day(self):
         feed = self.render()

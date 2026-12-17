@@ -10,7 +10,7 @@ Subscribe to the output instead of the firehose.
 ## Usage
 
 ```bash
-python3 -m feedfold serve     # accumulate + serve  http://127.0.0.1:8787/v2ex.xml
+python3 -m feedfold serve     # accumulate + serve  http://127.0.0.1:8787/v2ex
 python3 -m feedfold render    # accumulate once, print the Atom to stdout
 ```
 
@@ -39,13 +39,13 @@ port = 8787
 <feed xmlns="http://www.w3.org/2005/Atom">
   <title>V2EX daily</title>
   <id>urn:feedfold:v2ex</id>
-  <link rel="self" href="http://localhost:8787/v2ex.xml" />
+  <link rel="self" href="http://localhost:8787/v2ex" />
   <link rel="alternate" href="https://www.v2ex.com/" />
   <updated>2026-12-17T08:55:16Z</updated>
   <generator>feedfold</generator>
   <entry>
     <id>urn:feedfold:v2ex:2026-12-16</id>
-    <title>2026-12-16 · 50 items</title>
+    <title>2026-12-16</title>
     <published>2026-12-15T16:00:00Z</published>
     <updated>2026-12-16T15:58:11Z</updated>
     <link rel="alternate" href="https://www.v2ex.com/" />
