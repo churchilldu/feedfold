@@ -77,6 +77,7 @@ class RenderTest(unittest.TestCase):
         payload = render_atom(
             digests,
             name="v2ex.com",
+            label="V2EX",
             title="V2EX daily",
             link="https://www.v2ex.com/",
             tz=SHANGHAI,
@@ -88,8 +89,8 @@ class RenderTest(unittest.TestCase):
         feed = self.render()
         entries = feed.findall(f"{ATOM}entry")
         self.assertEqual(len(entries), 2)
-        self.assertEqual(entries[0].findtext(f"{ATOM}title"), "2026-12-17")
-        self.assertEqual(entries[1].findtext(f"{ATOM}title"), "2026-12-16")
+        self.assertEqual(entries[0].findtext(f"{ATOM}title"), "2026-12-17 · V2EX")
+        self.assertEqual(entries[1].findtext(f"{ATOM}title"), "2026-12-16 · V2EX")
 
     def test_ids_are_stable_per_day(self):
         feed = self.render()
@@ -140,7 +141,14 @@ class RenderTest(unittest.TestCase):
         entries[2] = replace(entries[2], title="[推广] gamma")
         digests = group_by_day(entries, tz=SHANGHAI)
         feed = ET.fromstring(
-            render_atom(digests, name="v2ex.com", title="V2EX daily", link="x", tz=SHANGHAI)
+            render_atom(
+                digests,
+                name="v2ex.com",
+                label="V2EX",
+                title="V2EX daily",
+                link="x",
+                tz=SHANGHAI,
+            )
         )
         first = feed.findall(f"{ATOM}entry")[0]
         self.assertEqual(
@@ -155,7 +163,14 @@ class RenderTest(unittest.TestCase):
         entries[0] = replace(entries[0], title="no node here")
         digests = group_by_day(entries, tz=SHANGHAI)
         feed = ET.fromstring(
-            render_atom(digests, name="v2ex.com", title="V2EX daily", link="x", tz=SHANGHAI)
+            render_atom(
+                digests,
+                name="v2ex.com",
+                label="V2EX",
+                title="V2EX daily",
+                link="x",
+                tz=SHANGHAI,
+            )
         )
         first = feed.findall(f"{ATOM}entry")[0]
         self.assertEqual(

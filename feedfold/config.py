@@ -14,6 +14,7 @@ DEFAULT_CONFIG = ".feedfold.toml"
 @dataclass(frozen=True)
 class Feed:
     name: str
+    label: str
     sources: tuple[str, ...]
     title: str
     site_link: str

@@ -60,6 +60,7 @@ def render_atom(
     digests: list[DayDigest],
     *,
     name: str,
+    label: str,
     title: str,
     link: str,
     tz: tzinfo,
@@ -81,7 +82,7 @@ def render_atom(
         groups = _group_by_category(digest.entries)
         entry = ET.SubElement(feed, f"{{{ATOM_NS}}}entry")
         _text(entry, "id", f"urn:feedfold:{name}:{digest.day}")
-        _text(entry, "title", digest.day)
+        _text(entry, "title", f"{digest.day} · {label}")
         _text(entry, "published", _rfc3339(_day_start(digest.day, tz)))
         _text(entry, "updated", _rfc3339(digest.updated))
         _link(entry, "alternate", link)

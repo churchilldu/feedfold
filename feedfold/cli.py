@@ -57,6 +57,7 @@ def render(config: Config, feed: Feed, tz: tzinfo) -> bytes:
     return render_atom(
         finished_days(group_by_day(entries, tz=tz, bucket=feed.bucket), today=today),
         name=feed.name,
+        label=feed.label,
         title=feed.title,
         link=feed.site_link,
         tz=tz,
