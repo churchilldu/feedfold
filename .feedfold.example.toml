@@ -10,7 +10,3 @@ keep_days = 7
 # Where the feeds are served.
 host = "127.0.0.1"
 port = 8787
-
-# Directory of per-day JSON files, relative to this config file.
-# Each supported site keeps its own <state>/<site>/ subdirectory.
-state = "state"

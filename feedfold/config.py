@@ -34,7 +34,7 @@ class Config:
 def load(path: str | Path) -> Config:
     path = Path(path)
     data = tomllib.loads(path.read_text())
-    state_root = path.resolve().parent / data.get("state", "state")
+    state_root = path.resolve().parent / "state"
     return Config(
         feeds=tuple(_feed(name, state_root / name) for name in PRESETS),
         interval=float(data.get("interval", 3600)),
