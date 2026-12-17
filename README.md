@@ -60,8 +60,21 @@ Options:
 | `--site-link` | first source's link | `rel="alternate"` of the folded feed |
 | `--self-link` | *(none)* | add `rel="self"` when serving the feed over HTTP |
 | `-o FILE` | stdout | write the Atom document |
+| `--serve [PORT]` | *(off)* | serve at `/<name>.xml` instead of printing (default port 8787) |
+| `--host` | `127.0.0.1` | address to serve on |
+| `--ttl SECONDS` | `300` | reuse a served document this long before refetching the source |
 
 Install as a command: `pip install -e .` gives you `feedfold`.
+
+## Serve it
+
+```bash
+python3 -m feedfold https://www.v2ex.com/index.xml --tz Asia/Shanghai --name v2ex --serve 8787
+# serving http://127.0.0.1:8787/v2ex.xml
+```
+
+Point your reader at that URL. Each request renders the folded feed, cached for
+`--ttl` seconds so a reader polling on focus does not hammer the source.
 
 ## The V2EX experiment
 

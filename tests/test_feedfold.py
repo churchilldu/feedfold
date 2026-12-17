@@ -135,6 +135,23 @@ class RenderTest(unittest.TestCase):
         content = self.render().findall(f"{ATOM}entry")[0].find(f"{ATOM}content").text
         self.assertLess(content.index("分享发现"), content.index("分享创造"))
 
+    def test_promotion_group_is_pinned_last(self):
+        entries = list(load("atom.xml").entries)
+        entries[2] = replace(entries[2], title="[推广] gamma")
+        digests = group_by_day(entries, tz=SHANGHAI)
+        feed = ET.fromstring(
+            render_atom(
+                digests, name="v2ex.com", title="V2EX daily", link="x", tz=SHANGHAI
+            )
+        )
+        first = feed.findall(f"{ATOM}entry")[0]
+        self.assertEqual(
+            [node.get("term") for node in first.findall(f"{ATOM}category")],
+            ["分享创造", "推广"],
+        )
+        content = first.find(f"{ATOM}content").text
+        self.assertLess(content.index("alpha"), content.index("gamma"))
+
     def test_untagged_entries_share_a_headingless_group(self):
         entries = list(load("atom.xml").entries)
         entries[0] = replace(entries[0], title="no node here")

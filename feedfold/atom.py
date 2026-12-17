@@ -99,6 +99,8 @@ def _group_by_category(entries: tuple[Entry, ...]) -> dict[str, list[tuple[str, 
     for entry in entries:
         category, title = _split_category(entry.title)
         groups.setdefault(category, []).append((title, entry))
+    if "推广" in groups:
+        groups["推广"] = groups.pop("推广")
     return groups
 
 
@@ -135,7 +137,7 @@ def _content_html(groups: dict[str, list[tuple[str, Entry]]]) -> str:
     return "".join(parts)
 
 
-def _plain_text(content: str, limit: int = 120) -> str:
+def _plain_text(content: str, limit: int = 400) -> str:
     text = " ".join(unescape(re.sub(r"<[^>]+>", " ", content)).split())
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
 

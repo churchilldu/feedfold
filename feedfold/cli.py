@@ -10,7 +10,8 @@ from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 from .atom import group_by_day, render_atom
-from .source import Entry, SourceFeed, fetch, parse
+from .server import serve
+from .source import Entry, fetch, parse
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -31,29 +32,62 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--tz", help="IANA timezone for day boundaries (default: local)")
     parser.add_argument("-o", "--out", help="write to this file instead of stdout")
+    parser.add_argument(
+        "--serve",
+        nargs="?",
+        const=8787,
+        type=int,
+        metavar="PORT",
+        help="serve the feed over HTTP instead of printing it (default port: 8787)",
+    )
+    parser.add_argument("--host", default="127.0.0.1", help="address to serve on")
+    parser.add_argument(
+        "--ttl",
+        type=float,
+        default=300,
+        metavar="SECONDS",
+        help="how long a served document is reused before refetching (default: 300)",
+    )
     args = parser.parse_args(argv)
 
     tz = ZoneInfo(args.tz) if args.tz else _local_timezone()
+    name = args.name or _default_name(args.source[0])
 
-    feeds = [parse(fetch(url)) for url in args.source]
-    entries = _unique(entry for feed in feeds for entry in feed.entries)
+    def render(self_link: str) -> bytes:
+        feeds = [parse(fetch(url)) for url in args.source]
+        entries = _unique(entry for feed in feeds for entry in feed.entries)
+        digests = group_by_day(entries, tz=tz, bucket=args.bucket)
+        return render_atom(
+            digests,
+            name=name,
+            title=args.title or f"{feeds[0].title} daily",
+            link=args.site_link or feeds[0].link,
+            tz=tz,
+            self_link=self_link,
+        )
 
-    digests = group_by_day(entries, tz=tz, bucket=args.bucket)
-    payload = render_atom(
-        digests,
-        name=args.name or _default_name(args.source[0]),
-        title=args.title or f"{feeds[0].title} daily",
-        link=args.site_link or feeds[0].link,
-        tz=tz,
-        self_link=args.self_link,
-    )
+    if args.serve is not None:
+        serve(
+            path=f"/{name}.xml",
+            render=lambda: render(_served_url(args, name)),
+            host=args.host,
+            port=args.serve,
+            ttl=args.ttl,
+        )
+        return 0
 
+    payload = render(args.self_link)
     if args.out:
         with open(args.out, "wb") as handle:
             handle.write(payload)
     else:
         sys.stdout.buffer.write(payload)
     return 0
+
+
+def _served_url(args: argparse.Namespace, name: str) -> str:
+    host = "localhost" if args.host in ("127.0.0.1", "0.0.0.0") else args.host
+    return f"http://{host}:{args.serve}/{name}.xml"
 
 
 def _unique(entries) -> list[Entry]:
