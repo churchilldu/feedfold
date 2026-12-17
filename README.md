@@ -105,3 +105,13 @@ V2EX times are UTC. Day boundaries must be local: `2026-12-16T16:30:00Z` is
 `2026-12-17 00:30` in Asia/Shanghai, so `timezone = "Asia/Shanghai"` puts it in
 the right day. Without it, posts made before 08:00 CST land on the previous day —
 about a third of the day, i.e. a third of your digest is filed wrong.
+
+## Development
+
+```bash
+git config core.hooksPath .githooks   # enable the pre-commit hook
+uv tool install ruff                  # the hook skips ruff if it is not on PATH
+```
+
+The hook runs the test suite, then `ruff check` and `ruff format --check` over
+every tracked and untracked `.py` file.

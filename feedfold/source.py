@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from datetime import datetime, timezone
-from email.utils import parsedate_to_datetime
 import urllib.request
 import xml.etree.ElementTree as ET
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 
 ATOM = "{http://www.w3.org/2005/Atom}"
 CONTENT = "{http://purl.org/rss/1.0/modules/content/}"
@@ -56,9 +56,7 @@ def _parse_atom(root: ET.Element) -> SourceFeed:
             author=_clean(node.findtext(f"{ATOM}author/{ATOM}name")),
             published=_parse_rfc3339(node.findtext(f"{ATOM}published")),
             updated=_parse_rfc3339(node.findtext(f"{ATOM}updated")),
-            content=node.findtext(f"{ATOM}content")
-            or node.findtext(f"{ATOM}summary")
-            or "",
+            content=node.findtext(f"{ATOM}content") or node.findtext(f"{ATOM}summary") or "",
         )
         for node in root.findall(f"{ATOM}entry")
     )
@@ -84,9 +82,7 @@ def _parse_rss(root: ET.Element) -> SourceFeed:
                 author=_clean(node.findtext("author")),
                 published=_parse_rfc822(node.findtext("pubDate")),
                 updated=None,
-                content=node.findtext(f"{CONTENT}encoded")
-                or node.findtext("description")
-                or "",
+                content=node.findtext(f"{CONTENT}encoded") or node.findtext("description") or "",
             )
         )
     return SourceFeed(
@@ -113,7 +109,7 @@ def _parse_rfc3339(value: str | None) -> datetime | None:
         moment = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
     except ValueError:
         return None
-    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
 
 
 def _parse_rfc822(value: str | None) -> datetime | None:
@@ -123,7 +119,7 @@ def _parse_rfc822(value: str | None) -> datetime | None:
         moment = parsedate_to_datetime(value.strip())
     except (TypeError, ValueError):
         return None
-    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
 
 
 def _clean(value: str | None) -> str:

@@ -1,0 +1,25 @@
+#!/bin/sh
+# feedfold pre-commit checks: lint, format, tests.
+# Enable once with: git config core.hooksPath .githooks
+set -eu
+
+cd "$(git rev-parse --show-toplevel)"
+
+py_files() {
+	git ls-files --cached --others --exclude-standard -- '*.py'
+}
+
+echo "==> unittest"
+python3 -m unittest discover -s tests -t .
+
+if command -v ruff >/dev/null 2>&1; then
+	echo "==> ruff check"
+	ruff check $(py_files)
+
+	echo "==> ruff format --check"
+	ruff format --check $(py_files)
+else
+	echo "==> ruff (skipped: not installed — try 'uv tool install ruff')"
+fi
+
+echo "pre-commit checks passed"

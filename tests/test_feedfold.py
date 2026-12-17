@@ -1,12 +1,10 @@
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
-
-import xml.etree.ElementTree as ET
-import unittest
-
-import tempfile
 
 from feedfold.atom import finished_days, group_by_day, render_atom
 from feedfold.source import parse
@@ -31,7 +29,7 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(first.id, "tag:www.v2ex.com,2026-12-17:/t/1")
         self.assertEqual(first.link, "https://www.v2ex.com/t/1#reply3")
         self.assertEqual(first.author, "alice")
-        self.assertEqual(first.published, datetime(2026, 12, 16, 16, 30, tzinfo=timezone.utc))
+        self.assertEqual(first.published, datetime(2026, 12, 16, 16, 30, tzinfo=UTC))
         self.assertIn("first post", first.content)
 
     def test_rss_entries(self):
@@ -39,7 +37,7 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(feed.title, "Example")
         self.assertEqual(len(feed.entries), 2)
         first = feed.entries[0]
-        self.assertEqual(first.published, datetime(2026, 12, 16, 16, 30, tzinfo=timezone.utc))
+        self.assertEqual(first.published, datetime(2026, 12, 16, 16, 30, tzinfo=UTC))
         self.assertIn("one body", first.content)
         self.assertIn("two body", feed.entries[1].content)
 
@@ -57,11 +55,7 @@ class GroupTest(unittest.TestCase):
         self.assertEqual(titles, ["[分享发现] gamma", "[分享创造] alpha"])
 
     def test_bucket_updated(self):
-        entries = [
-            entry
-            for entry in load("atom.xml").entries
-            if entry.id.endswith("/t/1")
-        ]
+        entries = [entry for entry in load("atom.xml").entries if entry.id.endswith("/t/1")]
         published = group_by_day(entries, tz=SHANGHAI, bucket="published")
         updated = group_by_day(entries, tz=SHANGHAI, bucket="updated")
         self.assertEqual(published[0].day, "2026-12-17")
@@ -85,7 +79,7 @@ class RenderTest(unittest.TestCase):
             title="V2EX daily",
             link="https://www.v2ex.com/",
             tz=SHANGHAI,
-            now=datetime(2026, 12, 17, 2, 0, tzinfo=timezone.utc),
+            now=datetime(2026, 12, 17, 2, 0, tzinfo=UTC),
         )
         return ET.fromstring(payload)
 
@@ -99,7 +93,9 @@ class RenderTest(unittest.TestCase):
     def test_ids_are_stable_per_day(self):
         feed = self.render()
         ids = [entry.findtext(f"{ATOM}id") for entry in feed.findall(f"{ATOM}entry")]
-        self.assertEqual(ids, ["urn:feedfold:v2ex.com:2026-12-17", "urn:feedfold:v2ex.com:2026-12-16"])
+        self.assertEqual(
+            ids, ["urn:feedfold:v2ex.com:2026-12-17", "urn:feedfold:v2ex.com:2026-12-16"]
+        )
 
     def test_day_bounds_are_utc_of_local_midnight(self):
         feed = self.render()
@@ -143,9 +139,7 @@ class RenderTest(unittest.TestCase):
         entries[2] = replace(entries[2], title="[推广] gamma")
         digests = group_by_day(entries, tz=SHANGHAI)
         feed = ET.fromstring(
-            render_atom(
-                digests, name="v2ex.com", title="V2EX daily", link="x", tz=SHANGHAI
-            )
+            render_atom(digests, name="v2ex.com", title="V2EX daily", link="x", tz=SHANGHAI)
         )
         first = feed.findall(f"{ATOM}entry")[0]
         self.assertEqual(
@@ -160,9 +154,7 @@ class RenderTest(unittest.TestCase):
         entries[0] = replace(entries[0], title="no node here")
         digests = group_by_day(entries, tz=SHANGHAI)
         feed = ET.fromstring(
-            render_atom(
-                digests, name="v2ex.com", title="V2EX daily", link="x", tz=SHANGHAI
-            )
+            render_atom(digests, name="v2ex.com", title="V2EX daily", link="x", tz=SHANGHAI)
         )
         first = feed.findall(f"{ATOM}entry")[0]
         self.assertEqual(
@@ -176,9 +168,10 @@ class RenderTest(unittest.TestCase):
 
 class StateTest(unittest.TestCase):
     def days(self):
-        return {digest.day: list(digest.entries) for digest in group_by_day(
-            list(load("atom.xml").entries), tz=SHANGHAI
-        )}
+        return {
+            digest.day: list(digest.entries)
+            for digest in group_by_day(list(load("atom.xml").entries), tz=SHANGHAI)
+        }
 
     def test_merge_then_read_back(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -190,7 +183,7 @@ class StateTest(unittest.TestCase):
             self.assertEqual(stored["2026-12-17"][0].title, "[分享发现] gamma")
             self.assertEqual(
                 stored["2026-12-17"][0].published,
-                datetime(2026, 12, 17, 1, 30, tzinfo=timezone.utc),
+                datetime(2026, 12, 17, 1, 30, tzinfo=UTC),
             )
             self.assertIn("third post", stored["2026-12-17"][0].content)
 

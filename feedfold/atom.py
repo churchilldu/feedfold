@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
-from dataclasses import dataclass
-from datetime import datetime, timezone, tzinfo
-from html import escape, unescape
 import re
 import xml.etree.ElementTree as ET
+from collections import defaultdict
+from dataclasses import dataclass
+from datetime import UTC, datetime, tzinfo
+from html import escape, unescape
 
 from .source import Entry
 
@@ -43,7 +43,7 @@ def group_by_day(
             reverse=True,
         )
         updated = max(
-            moment or datetime.min.replace(tzinfo=timezone.utc)
+            moment or datetime.min.replace(tzinfo=UTC)
             for entry in day_entries
             for moment in (entry.updated, entry.published)
         )
@@ -74,7 +74,7 @@ def render_atom(
     if self_link:
         _link(feed, "self", self_link)
     _link(feed, "alternate", link)
-    _text(feed, "updated", _rfc3339(now or datetime.now(timezone.utc)))
+    _text(feed, "updated", _rfc3339(now or datetime.now(UTC)))
     _text(feed, "generator", "feedfold")
 
     for digest in digests:
@@ -116,7 +116,7 @@ def _moment(entry: Entry, bucket: str) -> datetime | None:
 
 
 def _day_start(day: str, tz: tzinfo) -> datetime:
-    return datetime.fromisoformat(day).replace(tzinfo=tz).astimezone(timezone.utc)
+    return datetime.fromisoformat(day).replace(tzinfo=tz).astimezone(UTC)
 
 
 def _content_html(groups: dict[str, list[tuple[str, Entry]]]) -> str:
@@ -126,10 +126,7 @@ def _content_html(groups: dict[str, list[tuple[str, Entry]]]) -> str:
             parts.append(f"<h4>{escape(category)}</h4>")
         parts.append("<ol>")
         for title, entry in items:
-            parts.append(
-                f'<li><a href="{escape(entry.link, quote=True)}">'
-                f"{escape(title)}</a>"
-            )
+            parts.append(f'<li><a href="{escape(entry.link, quote=True)}">{escape(title)}</a>')
             excerpt = _plain_text(entry.content)
             if excerpt:
                 parts.append(f"<br><small>{escape(excerpt)}</small>")
@@ -144,7 +141,7 @@ def _plain_text(content: str, limit: int = 400) -> str:
 
 
 def _rfc3339(moment: datetime) -> str:
-    return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _text(parent: ET.Element, tag: str, value: str) -> ET.Element:
