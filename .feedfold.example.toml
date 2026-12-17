@@ -1,30 +1,5 @@
 # feedfold config — copy to .feedfold.toml and edit.
-# Each value below is also the default feedfold falls back to when the key is
-# absent, except name and sources, which are required.
-
-# Name of the folded feed: used in entry ids (urn:feedfold:<name>:<day>) and as
-# the served path (/:name). Changing it makes readers redeliver the history.
-name = "v2ex"
-
-# Atom or RSS source feeds. Entries from all sources are merged and deduped by id.
-sources = ["https://www.v2ex.com/index.xml"]
-
-# Title of the folded feed. Default: name.
-title = "V2EX daily"
-
-# rel="alternate" of the folded feed. Default: the origin of the first source.
-site_link = "https://www.v2ex.com/"
-
-# Timezone for day boundaries (IANA name). Default: the machine's local timezone.
-timezone = "Asia/Shanghai"
-
-# Which source timestamp decides the day an entry belongs to:
-#   "published" — the day it was posted        (V2EX index.xml)
-#   "updated"   — the day it was last touched  (reply feeds such as feed/rss.xml)
-bucket = "published"
-
-# Directory of per-day JSON files, relative to this config file.
-state = "state/v2ex"
+# Values shown are the defaults feedfold falls back to when the key is absent.
 
 # Seconds between source fetches (serve only).
 interval = 3600
@@ -32,6 +7,10 @@ interval = 3600
 # Day files older than this many days are deleted.
 keep_days = 7
 
-# Where the folded feed is served.
+# Where the feeds are served.
 host = "127.0.0.1"
 port = 8787
+
+# Directory of per-day JSON files, relative to this config file.
+# Each supported site keeps its own <state>/<site>/ subdirectory.
+state = "state"

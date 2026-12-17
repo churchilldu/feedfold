@@ -1,20 +1,6 @@
-# feedfold config — run `feedfold` in this directory (or pass --config).
+# feedfold config — see .feedfold.example.toml for every key.
 
-name = "v2ex"
-sources = ["https://www.v2ex.com/index.xml"]
-title = "V2EX daily"
-site_link = "https://www.v2ex.com/"
-
-timezone = "Asia/Shanghai"
-# Which source timestamp decides the day: "published" for V2EX index.xml,
-# "updated" for reply feeds like feed/rss.xml.
-bucket = "published"
-
-# Fetched entries are merged into <state>/<YYYY-MM-DD>.json; a day is published
-# once it has ended.
-state = "state/v2ex"
-interval = 3600  # seconds between source fetches
-keep_days = 7    # day files older than this are deleted
-
+interval = 3600   # seconds between source fetches
+keep_days = 7     # day files older than this are deleted
 host = "127.0.0.1"
 port = 8787

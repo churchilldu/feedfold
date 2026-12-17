@@ -10,29 +10,27 @@ Subscribe to the output instead of the firehose.
 ## Usage
 
 ```bash
-python3 -m feedfold serve     # accumulate + serve  http://127.0.0.1:8787/v2ex
-python3 -m feedfold render    # accumulate once, print the Atom to stdout
+python3 -m feedfold serve        # accumulate + serve  http://127.0.0.1:8787/v2ex
+python3 -m feedfold render hn    # accumulate once, print one feed to stdout
 ```
 
 Both read `.feedfold.toml` from the working directory, or `--config PATH`.
 `.feedfold.example.toml` is a commented copy of every key.
 
 ```toml
-name = "v2ex"
-sources = ["https://www.v2ex.com/index.xml"]
-title = "V2EX daily"
-site_link = "https://www.v2ex.com/"
-
-timezone = "Asia/Shanghai"     # day boundaries (default: local)
-bucket = "published"           # "published" or "updated" — see below
-
-state = "state/v2ex"           # one JSON file per day, relative to the config
 interval = 3600                # seconds between source fetches (serve only)
 keep_days = 7                  # delete day files older than this
-
 host = "127.0.0.1"
 port = 8787
+
+state = "state"                # per-day JSON files, relative to the config
 ```
+
+Feeds themselves are **built-in presets** in `feedfold/feeds.py` — source URL,
+title, bucket and timezone live in code, not in the config. There is no key to
+enable them: every preset is served, at `/<site>`, and accumulates into its own
+`<state>/<site>/` directory. Today the only preset is `v2ex`; adding one means
+adding a `Preset` to `PRESETS`.
 
 ## Output
 

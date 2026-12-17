@@ -11,7 +11,7 @@ from datetime import datetime, timedelta, tzinfo
 from zoneinfo import ZoneInfo
 
 from .atom import finished_days, group_by_day, render_atom
-from .config import DEFAULT_CONFIG, Config, load
+from .config import DEFAULT_CONFIG, Config, Feed, load
 from .server import serve
 from .source import Entry, fetch, parse
 from .state import merge, prune, read
@@ -27,62 +27,88 @@ def main(argv: list[str] | None = None) -> int:
         nargs="?",
         default="serve",
         choices=("serve", "render"),
-        help="serve the feed over HTTP (default), or print it once",
+        help="serve the feeds over HTTP (default), or print one of them once",
     )
+    parser.add_argument("feed", nargs="?", help="feed to render (default: the only one)")
     parser.add_argument("--config", default=DEFAULT_CONFIG, help="config file")
     args = parser.parse_args(argv)
 
     config = load(args.config)
-    tz = ZoneInfo(config.timezone) if config.timezone else _local_timezone()
 
     if args.command == "render":
-        collect(config, tz)
-        sys.stdout.buffer.write(render(config, tz))
+        feed = _select(config, args.feed)
+        tz = _zone(feed)
+        collect(config, feed, tz)
+        sys.stdout.buffer.write(render(config, feed, tz))
         return 0
 
-    collect(config, tz)
-    threading.Thread(target=_tick, args=(config, tz), daemon=True).start()
+    for feed in config.feeds:
+        collect(config, feed, _zone(feed))
+    threading.Thread(target=_tick, args=(config,), daemon=True).start()
     serve(
-        path=f"/{config.name}",
-        render=lambda: render(config, tz),
+        routes={
+            f"/{feed.name}": (lambda feed=feed: render(config, feed, _zone(feed)))
+            for feed in config.feeds
+        },
         host=config.host,
         port=config.port,
     )
     return 0
 
 
-def collect(config: Config, tz: tzinfo) -> int:
-    """Fetch the sources and fold what they return into the per-day state."""
-    entries = _unique(entry for url in config.sources for entry in parse(fetch(url)).entries)
-    days = group_by_day(entries, tz=tz, bucket=config.bucket)
-    added = merge(config.state, {digest.day: list(digest.entries) for digest in days})
+def collect(config: Config, feed: Feed, tz: tzinfo) -> int:
+    """Fetch the feed's sources and fold what they return into its per-day state."""
+    entries = _unique(entry for url in feed.sources for entry in parse(fetch(url)).entries)
+    days = group_by_day(entries, tz=tz, bucket=feed.bucket)
+    added = merge(feed.state, {digest.day: list(digest.entries) for digest in days})
     cutoff = datetime.now(tz) - timedelta(days=config.keep_days)
-    prune(config.state, cutoff.strftime("%Y-%m-%d"))
+    prune(feed.state, cutoff.strftime("%Y-%m-%d"))
     return added
 
 
-def render(config: Config, tz: tzinfo) -> bytes:
+def render(config: Config, feed: Feed, tz: tzinfo) -> bytes:
     """Render the days that have ended, from what the state has accumulated."""
-    entries = [entry for day in read(config.state).values() for entry in day]
+    entries = [entry for day in read(feed.state).values() for entry in day]
     today = datetime.now(tz).strftime("%Y-%m-%d")
     return render_atom(
-        finished_days(group_by_day(entries, tz=tz, bucket=config.bucket), today=today),
-        name=config.name,
-        title=config.title,
-        link=config.site_link,
+        finished_days(group_by_day(entries, tz=tz, bucket=feed.bucket), today=today),
+        name=feed.name,
+        title=feed.title,
+        link=feed.site_link,
         tz=tz,
-        self_link=f"http://{_public_host(config)}:{config.port}/{config.name}",
+        self_link=f"http://{_public_host(config)}:{config.port}/{feed.name}",
     )
 
 
-def _tick(config: Config, tz: tzinfo) -> None:
+def _tick(config: Config) -> None:
     while True:
         time.sleep(config.interval)
-        try:
-            added = collect(config, tz)
-            print(f"feedfold: {added} new entries", flush=True)
-        except Exception as error:  # a failed fetch must not kill the ticker
-            print(f"feedfold: refresh failed: {error}", file=sys.stderr, flush=True)
+        for feed in config.feeds:
+            try:
+                added = collect(config, feed, _zone(feed))
+                print(f"feedfold: {feed.name}: {added} new entries", flush=True)
+            except Exception as error:  # a failed fetch must not kill the ticker
+                print(
+                    f"feedfold: {feed.name}: refresh failed: {error}",
+                    file=sys.stderr,
+                    flush=True,
+                )
+
+
+def _select(config: Config, name: str | None) -> Feed:
+    if name:
+        matches = [feed for feed in config.feeds if feed.name == name]
+        if matches:
+            return matches[0]
+        raise SystemExit(f"feedfold: no feed named {name!r}")
+    if len(config.feeds) == 1:
+        return config.feeds[0]
+    names = ", ".join(feed.name for feed in config.feeds)
+    raise SystemExit(f"feedfold: pick a feed to render: {names}")
+
+
+def _zone(feed: Feed) -> tzinfo:
+    return ZoneInfo(feed.timezone) if feed.timezone else _local_timezone()
 
 
 def _public_host(config: Config) -> str:

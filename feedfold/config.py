@@ -3,15 +3,16 @@
 from __future__ import annotations
 
 import tomllib
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
-from urllib.parse import urlsplit
+
+from .feeds import PRESETS
 
 DEFAULT_CONFIG = ".feedfold.toml"
 
 
 @dataclass(frozen=True)
-class Config:
+class Feed:
     name: str
     sources: tuple[str, ...]
     title: str
@@ -19,6 +20,11 @@ class Config:
     timezone: str
     bucket: str
     state: Path
+
+
+@dataclass(frozen=True)
+class Config:
+    feeds: tuple[Feed, ...]
     interval: float
     keep_days: int
     host: str
@@ -28,16 +34,9 @@ class Config:
 def load(path: str | Path) -> Config:
     path = Path(path)
     data = tomllib.loads(path.read_text())
-    name = data["name"]
-    sources = tuple(data["sources"])
+    state_root = path.resolve().parent / data.get("state", "state")
     return Config(
-        name=name,
-        sources=sources,
-        title=data.get("title", name),
-        site_link=data.get("site_link", _origin(sources[0])),
-        timezone=data.get("timezone", ""),
-        bucket=data.get("bucket", "published"),
-        state=path.resolve().parent / data.get("state", f"state/{name}"),
+        feeds=tuple(_feed(name, state_root / name) for name in PRESETS),
         interval=float(data.get("interval", 3600)),
         keep_days=int(data.get("keep_days", 7)),
         host=data.get("host", "127.0.0.1"),
@@ -45,6 +44,5 @@ def load(path: str | Path) -> Config:
     )
 
 
-def _origin(url: str) -> str:
-    parts = urlsplit(url)
-    return f"{parts.scheme}://{parts.netloc}/"
+def _feed(name: str, state: Path) -> Feed:
+    return Feed(name=name, state=state, **asdict(PRESETS[name]))

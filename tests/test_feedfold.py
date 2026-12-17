@@ -7,6 +7,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from feedfold.atom import finished_days, group_by_day, render_atom
+from feedfold.config import load as load_config
 from feedfold.source import parse
 from feedfold.state import merge, prune, read
 
@@ -164,6 +165,25 @@ class RenderTest(unittest.TestCase):
         content = first.find(f"{ATOM}content").text
         self.assertTrue(content.endswith("</ol>"))
         self.assertGreater(content.index("no node here"), content.index("<h4>"))
+
+
+class ConfigTest(unittest.TestCase):
+    def load(self, tmp: str, text: str):
+        path = Path(tmp) / ".feedfold.toml"
+        path.write_text(text)
+        return load_config(path)
+
+    def test_every_preset_is_a_feed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            config = self.load(tmp, "interval = 60\n")
+            self.assertEqual(config.interval, 60)
+            self.assertEqual(config.port, 8787)
+            self.assertEqual([feed.name for feed in config.feeds], ["v2ex"])
+            feed = config.feeds[0]
+            self.assertEqual(feed.title, "V2EX daily")
+            self.assertEqual(feed.sources, ("https://www.v2ex.com/index.xml",))
+            self.assertEqual(feed.bucket, "published")
+            self.assertEqual(feed.state, Path(tmp).resolve() / "state/v2ex")
 
 
 class StateTest(unittest.TestCase):

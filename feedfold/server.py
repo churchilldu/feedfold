@@ -1,4 +1,4 @@
-"""Serve one folded feed over HTTP."""
+"""Serve folded feeds over HTTP."""
 
 from __future__ import annotations
 
@@ -6,13 +6,15 @@ from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
-def serve(*, path: str, render: Callable[[], bytes], host: str, port: int) -> None:
-    """Serve ``render()`` at ``path``."""
+def serve(*, routes: dict[str, Callable[[], bytes]], host: str, port: int) -> None:
+    """Serve ``routes`` — one path per folded feed."""
+    served = ", ".join(sorted(routes))
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:
-            if self.path != path:
-                self.send_error(404, f"only {path} is served")
+            render = routes.get(self.path)
+            if render is None:
+                self.send_error(404, f"only {served} is served")
                 return
             payload = render()
             self.send_response(200)
@@ -24,5 +26,8 @@ def serve(*, path: str, render: Callable[[], bytes], host: str, port: int) -> No
         def log_message(self, format: str, *args) -> None:
             print(f"{self.address_string()} {format % args}", flush=True)
 
-    print(f"serving http://{host}:{port}{path}", flush=True)
+    print(
+        "serving " + ", ".join(f"http://{host}:{port}{path}" for path in sorted(routes)),
+        flush=True,
+    )
     ThreadingHTTPServer((host, port), Handler).serve_forever()
