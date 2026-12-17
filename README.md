@@ -31,8 +31,23 @@ python3 -m feedfold "https://www.v2ex.com/index.xml" --tz Asia/Shanghai
     <published>2026-12-16T16:00:00Z</published>
     <updated>2026-12-17T08:07:17Z</updated>
     <link rel="alternate" href="https://www.v2ex.com/" />
-    <content type="html">&lt;ul&gt;&lt;li&gt;&lt;a href="https://www.v2ex.com/t/1265484#reply0"&gt;…
+    <category term="分享创造" />
+    <category term="程序员" />
+    <category term="Apple" />
+    …
+    <content type="html">&lt;h4&gt;分享创造&lt;/h4&gt;&lt;ol&gt;&lt;li&gt;…
 ```
+
+Inside the day entry the topics are grouped by the node V2EX writes into the title
+as a `[node]` prefix:
+
+- the node becomes an `<h4>` heading and an Atom `<category term="…">`
+- each group is an `<ol>`, one `<li>` per topic: link + excerpt
+- the `[node]` prefix is stripped from the link text; groups appear in the order
+  the day was written in, newest topic first, uncategorised topics last
+
+Some feeds carry no prefix (`feed/rss.xml` labels 2 of 50 entries), so they fall
+into a final heading-less list.
 
 Options:
 

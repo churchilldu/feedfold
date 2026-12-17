@@ -12,6 +12,7 @@ import xml.etree.ElementTree as ET
 from .source import Entry
 
 ATOM_NS = "http://www.w3.org/2005/Atom"
+CATEGORY_PREFIX = re.compile(r"\[([^\[\]]+)\]\s*(.*)")
 
 
 @dataclass(frozen=True)
@@ -72,13 +73,17 @@ def render_atom(
     _text(feed, "generator", "feedfold")
 
     for digest in digests:
+        groups = _group_by_category(digest.entries)
         entry = ET.SubElement(feed, f"{{{ATOM_NS}}}entry")
         _text(entry, "id", f"urn:feedfold:{name}:{digest.day}")
         _text(entry, "title", f"{digest.day} · {_items(len(digest.entries))}")
         _text(entry, "published", _rfc3339(_day_start(digest.day, tz)))
         _text(entry, "updated", _rfc3339(digest.updated))
         _link(entry, "alternate", link)
-        content = _text(entry, "content", _content_html(digest))
+        for category in groups:
+            if category:
+                ET.SubElement(entry, f"{{{ATOM_NS}}}category").set("term", category)
+        content = _text(entry, "content", _content_html(groups))
         content.set("type", "html")
 
     ET.indent(feed, space="  ")
@@ -89,6 +94,20 @@ def _items(count: int) -> str:
     return f"{count} item" if count == 1 else f"{count} items"
 
 
+def _group_by_category(entries: tuple[Entry, ...]) -> dict[str, list[tuple[str, Entry]]]:
+    groups: dict[str, list[tuple[str, Entry]]] = {}
+    for entry in entries:
+        category, title = _split_category(entry.title)
+        groups.setdefault(category, []).append((title, entry))
+    return groups
+
+
+def _split_category(title: str) -> tuple[str, str]:
+    """Split a leading ``[node]`` prefix off a V2EX-style title."""
+    match = CATEGORY_PREFIX.match(title)
+    return (match.group(1), match.group(2).strip()) if match else ("", title)
+
+
 def _moment(entry: Entry, bucket: str) -> datetime | None:
     return getattr(entry, bucket) or entry.published or entry.updated
 
@@ -97,19 +116,22 @@ def _day_start(day: str, tz: tzinfo) -> datetime:
     return datetime.fromisoformat(day).replace(tzinfo=tz).astimezone(timezone.utc)
 
 
-def _content_html(digest: DayDigest) -> str:
-    parts = ["<ul>"]
-    for entry in digest.entries:
-        author = f" — {escape(entry.author)}" if entry.author else ""
-        parts.append(
-            f'<li><a href="{escape(entry.link, quote=True)}">'
-            f"{escape(entry.title)}</a>{author}"
-        )
-        excerpt = _plain_text(entry.content)
-        if excerpt:
-            parts.append(f"<br><small>{escape(excerpt)}</small>")
-        parts.append("</li>")
-    parts.append("</ul>")
+def _content_html(groups: dict[str, list[tuple[str, Entry]]]) -> str:
+    parts = []
+    for category, items in groups.items():
+        if category:
+            parts.append(f"<h4>{escape(category)}</h4>")
+        parts.append("<ol>")
+        for title, entry in items:
+            parts.append(
+                f'<li><a href="{escape(entry.link, quote=True)}">'
+                f"{escape(title)}</a>"
+            )
+            excerpt = _plain_text(entry.content)
+            if excerpt:
+                parts.append(f"<br><small>{escape(excerpt)}</small>")
+            parts.append("</li>")
+        parts.append("</ol>")
     return "".join(parts)
 
 

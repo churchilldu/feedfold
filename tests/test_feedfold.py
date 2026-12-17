@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -109,6 +110,48 @@ class RenderTest(unittest.TestCase):
         self.assertIn('href="https://www.v2ex.com/t/3#reply1"', content.text)
         self.assertIn("gamma", content.text)
         self.assertNotIn("beta", content.text)
+
+    def test_title_node_becomes_a_category(self):
+        feed = self.render()
+        first, second = feed.findall(f"{ATOM}entry")
+        self.assertEqual(
+            [node.get("term") for node in first.findall(f"{ATOM}category")],
+            ["分享发现", "分享创造"],
+        )
+        self.assertEqual(
+            [node.get("term") for node in second.findall(f"{ATOM}category")],
+            ["问与答"],
+        )
+
+    def test_content_is_grouped_by_category(self):
+        content = self.render().findall(f"{ATOM}entry")[0].find(f"{ATOM}content").text
+        self.assertEqual(content.count("<h4>"), 2)
+        self.assertEqual(content.count("<ol>"), 2)
+        self.assertLess(content.index("分享发现"), content.index("gamma"))
+        self.assertLess(content.index("分享创造"), content.index("alpha"))
+        self.assertNotIn("[分享发现]", content)
+
+    def test_groups_keep_the_order_the_day_was_written_in(self):
+        content = self.render().findall(f"{ATOM}entry")[0].find(f"{ATOM}content").text
+        self.assertLess(content.index("分享发现"), content.index("分享创造"))
+
+    def test_untagged_entries_share_a_headingless_group(self):
+        entries = list(load("atom.xml").entries)
+        entries[0] = replace(entries[0], title="no node here")
+        digests = group_by_day(entries, tz=SHANGHAI)
+        feed = ET.fromstring(
+            render_atom(
+                digests, name="v2ex.com", title="V2EX daily", link="x", tz=SHANGHAI
+            )
+        )
+        first = feed.findall(f"{ATOM}entry")[0]
+        self.assertEqual(
+            [node.get("term") for node in first.findall(f"{ATOM}category")],
+            ["分享发现"],
+        )
+        content = first.find(f"{ATOM}content").text
+        self.assertTrue(content.endswith("</ol>"))
+        self.assertGreater(content.index("no node here"), content.index("<h4>"))
 
 
 if __name__ == "__main__":
