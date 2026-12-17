@@ -1,7 +1,7 @@
 # feedfold config — copy to .feedfold.toml and edit.
 # Values shown are the defaults feedfold falls back to when the key is absent.
 
-# Seconds between source fetches (serve only).
+# Seconds between source fetches.
 interval = 3600
 
 # Day files older than this many days are deleted.

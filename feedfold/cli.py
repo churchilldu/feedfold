@@ -22,26 +22,10 @@ def main(argv: list[str] | None = None) -> int:
         prog="feedfold",
         description="Fold a busy feed into one Atom entry per day.",
     )
-    parser.add_argument(
-        "command",
-        nargs="?",
-        default="serve",
-        choices=("serve", "render"),
-        help="serve the feeds over HTTP (default), or print one of them once",
-    )
-    parser.add_argument("feed", nargs="?", help="feed to render (default: the only one)")
     parser.add_argument("--config", default=DEFAULT_CONFIG, help="config file")
     args = parser.parse_args(argv)
 
     config = load(args.config)
-
-    if args.command == "render":
-        feed = _select(config, args.feed)
-        tz = _zone(feed)
-        collect(config, feed, tz)
-        sys.stdout.buffer.write(render(config, feed, tz))
-        return 0
-
     for feed in config.feeds:
         collect(config, feed, _zone(feed))
     threading.Thread(target=_tick, args=(config,), daemon=True).start()
@@ -93,18 +77,6 @@ def _tick(config: Config) -> None:
                     file=sys.stderr,
                     flush=True,
                 )
-
-
-def _select(config: Config, name: str | None) -> Feed:
-    if name:
-        matches = [feed for feed in config.feeds if feed.name == name]
-        if matches:
-            return matches[0]
-        raise SystemExit(f"feedfold: no feed named {name!r}")
-    if len(config.feeds) == 1:
-        return config.feeds[0]
-    names = ", ".join(feed.name for feed in config.feeds)
-    raise SystemExit(f"feedfold: pick a feed to render: {names}")
 
 
 def _zone(feed: Feed) -> tzinfo:

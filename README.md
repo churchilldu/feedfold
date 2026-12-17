@@ -10,15 +10,14 @@ Subscribe to the output instead of the firehose.
 ## Usage
 
 ```bash
-python3 -m feedfold serve        # accumulate + serve  http://127.0.0.1:8787/v2ex
-python3 -m feedfold render hn    # accumulate once, print one feed to stdout
+python3 -m feedfold     # accumulate, then serve http://127.0.0.1:8787/v2ex
 ```
 
-Both read `.feedfold.toml` from the working directory, or `--config PATH`.
+It reads `.feedfold.toml` from the working directory, or `--config PATH`.
 `.feedfold.example.toml` is a commented copy of every key.
 
 ```toml
-interval = 3600                # seconds between source fetches (serve only)
+interval = 3600                # seconds between source fetches
 keep_days = 7                  # delete day files older than this
 host = "127.0.0.1"
 port = 8787
@@ -78,7 +77,7 @@ state/v2ex/2026-12-16.json     ← closed, never written again
 state/v2ex/2026-12-15.json
 ```
 
-- `serve` fetches every `interval` seconds in a background thread and merges what
+- feedfold fetches every `interval` seconds in a background thread and merges what
   it sees, deduped by entry id.
 - A day is published once it has ended (`day < today` in `timezone`). **Today is
   never in the feed** — the day entry is immutable, written once, never mutated
