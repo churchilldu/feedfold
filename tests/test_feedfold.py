@@ -1,0 +1,115 @@
+from datetime import datetime, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import xml.etree.ElementTree as ET
+import unittest
+
+from feedfold.atom import group_by_day, render_atom
+from feedfold.source import parse
+
+ATOM = "{http://www.w3.org/2005/Atom}"
+FIXTURES = Path(__file__).parent / "fixtures"
+SHANGHAI = ZoneInfo("Asia/Shanghai")
+
+
+def load(name: str):
+    return parse((FIXTURES / name).read_bytes())
+
+
+class ParseTest(unittest.TestCase):
+    def test_atom_entries(self):
+        feed = load("atom.xml")
+        self.assertEqual(feed.title, "V2EX")
+        self.assertEqual(feed.link, "https://www.v2ex.com/")
+        self.assertEqual(len(feed.entries), 3)
+        first = feed.entries[0]
+        self.assertEqual(first.id, "tag:www.v2ex.com,2026-12-17:/t/1")
+        self.assertEqual(first.link, "https://www.v2ex.com/t/1#reply3")
+        self.assertEqual(first.author, "alice")
+        self.assertEqual(first.published, datetime(2026, 12, 16, 16, 30, tzinfo=timezone.utc))
+        self.assertIn("first post", first.content)
+
+    def test_rss_entries(self):
+        feed = load("rss.xml")
+        self.assertEqual(feed.title, "Example")
+        self.assertEqual(len(feed.entries), 2)
+        first = feed.entries[0]
+        self.assertEqual(first.published, datetime(2026, 12, 16, 16, 30, tzinfo=timezone.utc))
+        self.assertIn("one body", first.content)
+        self.assertIn("two body", feed.entries[1].content)
+
+
+class GroupTest(unittest.TestCase):
+    def test_days_use_local_boundaries(self):
+        digests = group_by_day(list(load("atom.xml").entries), tz=SHANGHAI)
+        self.assertEqual([digest.day for digest in digests], ["2026-12-17", "2026-12-16"])
+        self.assertEqual(len(digests[0].entries), 2)
+        self.assertEqual(len(digests[1].entries), 1)
+
+    def test_newest_entry_first(self):
+        digests = group_by_day(list(load("atom.xml").entries), tz=SHANGHAI)
+        titles = [entry.title for entry in digests[0].entries]
+        self.assertEqual(titles, ["[分享发现] gamma", "[分享创造] alpha"])
+
+    def test_bucket_updated(self):
+        entries = [
+            entry
+            for entry in load("atom.xml").entries
+            if entry.id.endswith("/t/1")
+        ]
+        published = group_by_day(entries, tz=SHANGHAI, bucket="published")
+        updated = group_by_day(entries, tz=SHANGHAI, bucket="updated")
+        self.assertEqual(published[0].day, "2026-12-17")
+        self.assertEqual(updated[0].day, "2026-12-17")
+        self.assertEqual(
+            group_by_day(entries, tz=ZoneInfo("UTC"), bucket="updated")[0].day,
+            "2026-12-17",
+        )
+        self.assertEqual(
+            group_by_day(entries, tz=ZoneInfo("UTC"), bucket="published")[0].day,
+            "2026-12-16",
+        )
+
+
+class RenderTest(unittest.TestCase):
+    def render(self):
+        digests = group_by_day(list(load("atom.xml").entries), tz=SHANGHAI)
+        payload = render_atom(
+            digests,
+            name="v2ex.com",
+            title="V2EX daily",
+            link="https://www.v2ex.com/",
+            tz=SHANGHAI,
+            now=datetime(2026, 12, 17, 2, 0, tzinfo=timezone.utc),
+        )
+        return ET.fromstring(payload)
+
+    def test_one_entry_per_day(self):
+        feed = self.render()
+        entries = feed.findall(f"{ATOM}entry")
+        self.assertEqual(len(entries), 2)
+        self.assertEqual(entries[0].findtext(f"{ATOM}title"), "2026-12-17 · 2 items")
+        self.assertEqual(entries[1].findtext(f"{ATOM}title"), "2026-12-16 · 1 item")
+
+    def test_ids_are_stable_per_day(self):
+        feed = self.render()
+        ids = [entry.findtext(f"{ATOM}id") for entry in feed.findall(f"{ATOM}entry")]
+        self.assertEqual(ids, ["urn:feedfold:v2ex.com:2026-12-17", "urn:feedfold:v2ex.com:2026-12-16"])
+
+    def test_day_bounds_are_utc_of_local_midnight(self):
+        feed = self.render()
+        first = feed.findall(f"{ATOM}entry")[0]
+        self.assertEqual(first.findtext(f"{ATOM}published"), "2026-12-16T16:00:00Z")
+        self.assertEqual(first.findtext(f"{ATOM}updated"), "2026-12-17T01:30:00Z")
+
+    def test_content_lists_the_day_entries(self):
+        content = self.render().findall(f"{ATOM}entry")[0].find(f"{ATOM}content")
+        self.assertEqual(content.get("type"), "html")
+        self.assertIn('href="https://www.v2ex.com/t/3#reply1"', content.text)
+        self.assertIn("gamma", content.text)
+        self.assertNotIn("beta", content.text)
+
+
+if __name__ == "__main__":
+    unittest.main()
