@@ -5,13 +5,16 @@ from __future__ import annotations
 import argparse
 import os
 import sys
-from datetime import datetime, tzinfo
-from urllib.parse import urlsplit
+import threading
+import time
+from datetime import datetime, timedelta, tzinfo
 from zoneinfo import ZoneInfo
 
-from .atom import group_by_day, render_atom
+from .atom import finished_days, group_by_day, render_atom
+from .config import DEFAULT_CONFIG, Config, load
 from .server import serve
 from .source import Entry, fetch, parse
+from .state import merge, prune, read
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -19,75 +22,71 @@ def main(argv: list[str] | None = None) -> int:
         prog="feedfold",
         description="Fold a busy feed into one Atom entry per day.",
     )
-    parser.add_argument("source", nargs="+", metavar="URL", help="Atom or RSS source feed")
-    parser.add_argument("--name", help="feed name, used in the entry ids")
-    parser.add_argument("--title", help="feed title")
-    parser.add_argument("--site-link", help="alternate link for the folded feed")
-    parser.add_argument("--self-link", default="", help="self link for the folded feed")
     parser.add_argument(
-        "--bucket",
-        choices=("published", "updated"),
-        default="published",
-        help="which source timestamp decides the day (default: published)",
-    )
-    parser.add_argument("--tz", help="IANA timezone for day boundaries (default: local)")
-    parser.add_argument("-o", "--out", help="write to this file instead of stdout")
-    parser.add_argument(
-        "--serve",
+        "command",
         nargs="?",
-        const=8787,
-        type=int,
-        metavar="PORT",
-        help="serve the feed over HTTP instead of printing it (default port: 8787)",
+        default="serve",
+        choices=("serve", "render"),
+        help="serve the feed over HTTP (default), or print it once",
     )
-    parser.add_argument("--host", default="127.0.0.1", help="address to serve on")
-    parser.add_argument(
-        "--ttl",
-        type=float,
-        default=300,
-        metavar="SECONDS",
-        help="how long a served document is reused before refetching (default: 300)",
-    )
+    parser.add_argument("--config", default=DEFAULT_CONFIG, help="config file")
     args = parser.parse_args(argv)
 
-    tz = ZoneInfo(args.tz) if args.tz else _local_timezone()
-    name = args.name or _default_name(args.source[0])
+    config = load(args.config)
+    tz = ZoneInfo(config.timezone) if config.timezone else _local_timezone()
 
-    def render(self_link: str) -> bytes:
-        feeds = [parse(fetch(url)) for url in args.source]
-        entries = _unique(entry for feed in feeds for entry in feed.entries)
-        digests = group_by_day(entries, tz=tz, bucket=args.bucket)
-        return render_atom(
-            digests,
-            name=name,
-            title=args.title or f"{feeds[0].title} daily",
-            link=args.site_link or feeds[0].link,
-            tz=tz,
-            self_link=self_link,
-        )
-
-    if args.serve is not None:
-        serve(
-            path=f"/{name}.xml",
-            render=lambda: render(_served_url(args, name)),
-            host=args.host,
-            port=args.serve,
-            ttl=args.ttl,
-        )
+    if args.command == "render":
+        collect(config, tz)
+        sys.stdout.buffer.write(render(config, tz))
         return 0
 
-    payload = render(args.self_link)
-    if args.out:
-        with open(args.out, "wb") as handle:
-            handle.write(payload)
-    else:
-        sys.stdout.buffer.write(payload)
+    collect(config, tz)
+    threading.Thread(target=_tick, args=(config, tz), daemon=True).start()
+    serve(
+        path=f"/{config.name}.xml",
+        render=lambda: render(config, tz),
+        host=config.host,
+        port=config.port,
+    )
     return 0
 
 
-def _served_url(args: argparse.Namespace, name: str) -> str:
-    host = "localhost" if args.host in ("127.0.0.1", "0.0.0.0") else args.host
-    return f"http://{host}:{args.serve}/{name}.xml"
+def collect(config: Config, tz: tzinfo) -> int:
+    """Fetch the sources and fold what they return into the per-day state."""
+    entries = _unique(entry for url in config.sources for entry in parse(fetch(url)).entries)
+    days = group_by_day(entries, tz=tz, bucket=config.bucket)
+    added = merge(config.state, {digest.day: list(digest.entries) for digest in days})
+    cutoff = datetime.now(tz) - timedelta(days=config.keep_days)
+    prune(config.state, cutoff.strftime("%Y-%m-%d"))
+    return added
+
+
+def render(config: Config, tz: tzinfo) -> bytes:
+    """Render the days that have ended, from what the state has accumulated."""
+    entries = [entry for day in read(config.state).values() for entry in day]
+    today = datetime.now(tz).strftime("%Y-%m-%d")
+    return render_atom(
+        finished_days(group_by_day(entries, tz=tz, bucket=config.bucket), today=today),
+        name=config.name,
+        title=config.title,
+        link=config.site_link,
+        tz=tz,
+        self_link=f"http://{_public_host(config)}:{config.port}/{config.name}.xml",
+    )
+
+
+def _tick(config: Config, tz: tzinfo) -> None:
+    while True:
+        time.sleep(config.interval)
+        try:
+            added = collect(config, tz)
+            print(f"feedfold: {added} new entries", flush=True)
+        except Exception as error:  # a failed fetch must not kill the ticker
+            print(f"feedfold: refresh failed: {error}", file=sys.stderr, flush=True)
+
+
+def _public_host(config: Config) -> str:
+    return "localhost" if config.host in ("127.0.0.1", "0.0.0.0") else config.host
 
 
 def _unique(entries) -> list[Entry]:
@@ -95,11 +94,6 @@ def _unique(entries) -> list[Entry]:
     for entry in entries:
         seen.setdefault(entry.id or entry.link, entry)
     return list(seen.values())
-
-
-def _default_name(url: str) -> str:
-    host = urlsplit(url).hostname or url
-    return host.removeprefix("www.")
 
 
 def _local_timezone() -> tzinfo:

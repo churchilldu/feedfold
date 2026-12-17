@@ -51,6 +51,11 @@ def group_by_day(
     return digests
 
 
+def finished_days(digests: list[DayDigest], *, today: str) -> list[DayDigest]:
+    """Drop the current day: only days that have ended get published."""
+    return [digest for digest in digests if digest.day < today]
+
+
 def render_atom(
     digests: list[DayDigest],
     *,

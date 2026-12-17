@@ -6,8 +6,11 @@ from zoneinfo import ZoneInfo
 import xml.etree.ElementTree as ET
 import unittest
 
-from feedfold.atom import group_by_day, render_atom
+import tempfile
+
+from feedfold.atom import finished_days, group_by_day, render_atom
 from feedfold.source import parse
+from feedfold.state import merge, prune, read
 
 ATOM = "{http://www.w3.org/2005/Atom}"
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -169,6 +172,52 @@ class RenderTest(unittest.TestCase):
         content = first.find(f"{ATOM}content").text
         self.assertTrue(content.endswith("</ol>"))
         self.assertGreater(content.index("no node here"), content.index("<h4>"))
+
+
+class StateTest(unittest.TestCase):
+    def days(self):
+        return {digest.day: list(digest.entries) for digest in group_by_day(
+            list(load("atom.xml").entries), tz=SHANGHAI
+        )}
+
+    def test_merge_then_read_back(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            merge(directory, self.days())
+            stored = read(directory)
+            self.assertEqual(sorted(stored), ["2026-12-16", "2026-12-17"])
+            self.assertEqual(len(stored["2026-12-17"]), 2)
+            self.assertEqual(stored["2026-12-17"][0].title, "[分享发现] gamma")
+            self.assertEqual(
+                stored["2026-12-17"][0].published,
+                datetime(2026, 12, 17, 1, 30, tzinfo=timezone.utc),
+            )
+            self.assertIn("third post", stored["2026-12-17"][0].content)
+
+    def test_merge_keeps_entries_seen_earlier(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            days = self.days()
+            merge(directory, {"2026-12-17": days["2026-12-17"][:1]})
+            merge(directory, {"2026-12-17": days["2026-12-17"]})
+            self.assertEqual(len(read(directory)["2026-12-17"]), 2)
+
+    def test_prune_drops_old_days(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            merge(directory, self.days())
+            prune(directory, "2026-12-17")
+            self.assertEqual(sorted(read(directory)), ["2026-12-17"])
+
+
+class FinishedDaysTest(unittest.TestCase):
+    def test_today_is_not_published_yet(self):
+        digests = group_by_day(list(load("atom.xml").entries), tz=SHANGHAI)
+        self.assertEqual(
+            [digest.day for digest in finished_days(digests, today="2026-12-17")],
+            ["2026-12-16"],
+        )
+        self.assertEqual(finished_days(digests, today="2026-12-16"), [])
 
 
 if __name__ == "__main__":
