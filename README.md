@@ -15,6 +15,7 @@ python3 -m feedfold render    # accumulate once, print the Atom to stdout
 ```
 
 Both read `.feedfold.toml` from the working directory, or `--config PATH`.
+`.feedfold.example.toml` is a commented copy of every key.
 
 ```toml
 name = "v2ex"
@@ -26,7 +27,7 @@ timezone = "Asia/Shanghai"     # day boundaries (default: local)
 bucket = "published"           # "published" or "updated" — see below
 
 state = "state/v2ex"           # one JSON file per day, relative to the config
-interval = 600                 # seconds between source fetches (serve only)
+interval = 3600                # seconds between source fetches (serve only)
 keep_days = 7                  # delete day files older than this
 
 host = "127.0.0.1"

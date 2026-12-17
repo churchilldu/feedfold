@@ -38,7 +38,7 @@ def load(path: str | Path) -> Config:
         timezone=data.get("timezone", ""),
         bucket=data.get("bucket", "published"),
         state=path.resolve().parent / data.get("state", f"state/{name}"),
-        interval=float(data.get("interval", 600)),
+        interval=float(data.get("interval", 3600)),
         keep_days=int(data.get("keep_days", 7)),
         host=data.get("host", "127.0.0.1"),
         port=int(data.get("port", 8787)),

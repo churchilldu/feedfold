@@ -13,7 +13,7 @@ bucket = "published"
 # Fetched entries are merged into <state>/<YYYY-MM-DD>.json; a day is published
 # once it has ended.
 state = "state/v2ex"
-interval = 600   # seconds between source fetches
+interval = 3600  # seconds between source fetches
 keep_days = 7    # day files older than this are deleted
 
 host = "127.0.0.1"
